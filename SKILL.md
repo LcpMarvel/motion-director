@@ -21,7 +21,7 @@ description: >-
 |---|---|---|
 | **Mode A · 短宣传片（15–45s）** | 产品发布、品牌片头、音乐卡点、无旁白或极简旁白 | 单镜主句 `≤5–6` 词；4 段单峰能量弧；片尾 `≤25%`（定格 `0.6–1.4s`）；真实配乐倒推对尾 + 鼓点作候选池 |
 | **Mode B · 长口播解说（2–30min）** | 商业拆解、财经/科技/物理科普、密集人声解说（5.5–6.8 字/秒） | 0–45s 延迟出总标题（50s 短片用 45° 漫画网点裂屏门户）+ **三尺度时间连贯**（双档微动 `2–10f` 脆弹 / `0.50–1.75s` 相机重投影、45–70s **活体状态机总图**演化与双桥接跨模态、`1.5–4min` 局部回场 + `???` 跨分钟闭环，详见 `explainer-data-storytelling.md`）+ **能插实景/动态视频优先插静音视频 B-roll**（忌全片死图硬撑）+ **零空白入场（每镜首元素 `≤0.75s`；无视觉承载的口播过场句直接删减）**；**换页/大章转场严禁照搬 Mode A 的 3 帧黑闪钢板或 `0.26s expo.out` 急抽**，改用 **`0.58–0.86s power3.inOut` 实底滑页 / 纵向上浮 / 双色斜丝带**（有连续音轨与空间锚点保护的镜间可用干净 `1f` 硬切）；图表坐标轴/单位/标注属白名单；**人声绝对主位（`LRA 4.4–5.0 LU`），BGM 作跨镜粘合剂 + 策略性静音 + 严禁给普通硬切乱加 SFX**；全量编码前必先做 24 帧静帧预检 |
-| **Mode B-Hybrid · 实拍 AR / 探厂 Vlog / 商单融合** | 真人抠像叠 AR、实地探厂+棚拍混剪、工具/品牌无痕商单、AIGC 混剪 | 沿用 Mode B 时间连贯与转场纪律，叠加 **实拍人像 Z 轴抠像舞台 + 同装跨时空瞬移 + 情绪熔断器（6–12f SMPTE 1kHz）+ 反滑走商单协议（价值先行/蔡格尼克插位/替观众开火）+ 5 大高完播片尾引擎 + 克制 AIGC 护栏**（详见 `live-hybrid-and-retention.md`） |
+| **Mode B-Hybrid · 实拍 AR / 探厂 Vlog / 商单融合** | 真人抠像叠 AR、实地探厂+棚拍混剪、工具/品牌无痕商单、AIGC 混剪 | 沿用 Mode B 时间连贯与转场纪律，叠加 **实拍人像 Z 轴抠像舞台 + 同装跨时空瞬移 + 情绪熔断器（6–12f SMPTE 1kHz）+ 反滑走商单协议（价值先行/蔡格尼克插位/替观众开火）+ 7 大高完播片尾引擎 + 克制 AIGC 护栏**（详见 `live-hybrid-and-retention.md`） |
 | **Mode C · 活体动效图鉴海报（6–18s 静音循环）** | 知识图鉴、剪辑/设计/金融 9–12 格动态清单（X / 小红书 / 公众号等无 UI 遮挡收藏流） | 100% 静止瑞士极简宏画布 + 零卡片装饰壳三阶微亮度梯（`#FDFDFD/#F2F2F2/#FFFFFF`）+ **唯一语义主色峰值 `≤1–3.5%` 像素面积**；同屏 `6–12` 格共用主时钟 `T`（`6s`）配 `T/2` 谐波页眉标尺，执行 **`45%` 演绎 / `45%` 集体读屏停顿 / `10%` 同步复位**（严禁裸投抖音/Reels 安全区）；每格皆为可执行矢量微隐喻（详见 `motion-choreography.md` §3.2 & `explainer-data-storytelling.md` §3.6） |
 
 ---
@@ -32,7 +32,7 @@ description: >-
 |---|---|
 | 构思破题、反一阶/二阶 Slop、6 层世界构建、UI 镜头放大、字号与文案纪律、有条件品味例外 | [references/anti-ppt-composition.md](references/anti-ppt-composition.md) |
 | **Mode B 长口播、反 Excel 2.0 与跨分钟连贯（活体总图演进与回场、反事实曲线/双遍桑基/VLA 模拟器、碰撞感知字幕、5 态避让 PiP、`???` 与首尾闭环）** | [references/explainer-data-storytelling.md](references/explainer-data-storytelling.md) |
-| **Mode B-Hybrid 实拍融合、商单织入与高完播引擎（人像抠像 Z 轴 AR 舞台、探厂 Vlog 缝合、SMPTE 情绪熔断与喜剧节奏、无痕商单协议、5 大片尾引擎、克制 AIGC）** | [references/live-hybrid-and-retention.md](references/live-hybrid-and-retention.md) |
+| **Mode B-Hybrid 实拍融合、商单织入与高完播引擎（人像抠像 Z 轴 AR 舞台、探厂 Vlog 缝合、SMPTE 情绪熔断与喜剧节奏、无痕商单协议、7 大片尾引擎、克制 AIGC）** | [references/live-hybrid-and-retention.md](references/live-hybrid-and-retention.md) |
 | 实测双档微动时序、坐标域重投影、单相机做减法、跨模态双桥接与材质原生/极性快速门户转场、BGM 跨镜粘合、声场切章与策略性静音 | [references/motion-choreography.md](references/motion-choreography.md) |
 | Remotion / HTML+GSAP / Playwright 确定性红线（含 Chromium 3D 糊字修复、180° 快门模糊）、独立冷眼审片（Gauntlet）与机器门控 | [references/engine-redlines-and-qc.md](references/engine-redlines-and-qc.md) |
 
@@ -73,7 +73,7 @@ description: >-
 2. **转场按片型分流（绝不拿广告快闪生套长口播）**：Mode A（15–45s 音乐快闪）用配对接缝硬切/速度匹配甩镜（上一镜末 6 帧与下一镜前 6 帧成对运动）；**Mode B（2–30min 30fps 手机口播解说）严禁 3 帧黑板闪切或 `0.26s expo.out` 抽风急滑**，换页/大章转折改用 **`0.58–0.86s power3.inOut` 不透明实底滑页 / 纵向上浮 / 双色斜丝带**踩句间气口（有连续 BGM 与同坐标锚点保护的常规镜间可直接 `1f` 干净硬切，辅以 `1f` VCR 暂停罩做短批注），且**每镜首元素入场 `≤ 0.75s`**（零空白等待；无画可展的过场水词直接缩稿）。
 3. **运动做减法，拒绝满屏乱晃**：元素落位就干脆停稳，靠**单层连续缓慢相机运动**或**高潮前刻意留出的 0.6–1.5s 呼吸停顿（带 1 个活元素）**保活；整片明显 `spring` 回弹 `≤1` 次；退场永远是比进场更快的新动作（不是倒放）。
 4. **反向陪衬与双 1/3 原则**：主角左移时背景/阴影右移 15–30%（Counter-Motion）；单元素行程超 1/3 屏必加弧线/变速折点；3+ 元素同场最多 1/3 同时处于活跃态。
-5. **拒绝网页页脚结尾（按片型选片尾引擎）**：严禁 `Logo + Slogan + CTA 按钮 + 网址` 死停 4 秒；Mode A 片尾总长 `≤25%`、落版定格严格控在 **`0.6–1.4s`**；Mode B 除克制定格外，可按题材启用 **2D 截屏复盘灯箱 / 翻页剥水印日记笺 / 5–21s 电影氛围余韵 / 2.6s 闪回马赛克 / 动作续播闭环**（见 `live-hybrid-and-retention.md`）。
+5. **拒绝网页页脚结尾（按片型选片尾引擎）**：严禁 `Logo + Slogan + CTA 按钮 + 网址` 死停 4 秒；Mode A 片尾总长 `≤25%`、落版定格严格控在 **`0.6–1.4s`**；Mode B 除克制定格外，可按题材启用 **2D 截屏复盘灯箱 / 翻页剥水印日记笺 / 5–21s 电影氛围余韵 / 2.6s 闪回马赛克 / 动作续播闭环 / 破维实拍降临+母物实体化 / 1.6s 零遮挡闪现脑图收藏卡**（见 `live-hybrid-and-retention.md`）。
 
 ### Gate 5：封杀两代 AI Slop（同时懂得有条件例外）
 > 完整一阶/二阶黑名单与例外条件表见 [references/anti-ppt-composition.md](references/anti-ppt-composition.md)
