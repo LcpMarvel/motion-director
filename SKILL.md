@@ -33,7 +33,7 @@ description: >-
 | 构思破题、反一阶/二阶 Slop、6 层世界构建、UI 镜头放大、字号与文案纪律、有条件品味例外 | [references/anti-ppt-composition.md](references/anti-ppt-composition.md) |
 | **Mode B 长口播、反 Excel 2.0 与跨分钟连贯（活体总图演进与回场、反事实曲线/双遍桑基/VLA 模拟器、碰撞感知字幕、5 态避让 PiP、`???` 与首尾闭环）** | [references/explainer-data-storytelling.md](references/explainer-data-storytelling.md) |
 | **Mode B-Hybrid 实拍融合、商单织入与高完播引擎（人像抠像 Z 轴 AR 舞台、探厂 Vlog 缝合、SMPTE 情绪熔断与喜剧节奏、无痕商单协议、7 大片尾引擎、克制 AIGC）** | [references/live-hybrid-and-retention.md](references/live-hybrid-and-retention.md) |
-| 实测双档微动时序、坐标域重投影、单相机做减法、跨模态双桥接与材质原生/极性快速门户转场、BGM 跨镜粘合、声场切章与策略性静音 | [references/motion-choreography.md](references/motion-choreography.md) |
+| 实测双档微动时序、坐标域重投影、单相机做减法、**连续空间运镜 8 大无缝连贯语法（锁底无限画布/LOD 置换/奇点虹膜/2.5D 拍立得剥离）**、跨模态双桥接与 BGM 粘合 | [references/motion-choreography.md](references/motion-choreography.md) |
 | Remotion / HTML+GSAP / Playwright 确定性红线（含 Chromium 3D 糊字修复、180° 快门模糊）、独立冷眼审片（Gauntlet）与机器门控 | [references/engine-redlines-and-qc.md](references/engine-redlines-and-qc.md) |
 
 ---
@@ -59,7 +59,7 @@ description: >-
 ### Gate 3：用「摄像机 + 持续对象 + 跨镜轮换」根治 PPT 翻页
 > 细则见 [references/motion-choreography.md](references/motion-choreography.md)
 
-1. **摄像机是电影的粘合剂（区分活图板 vs 锁静机位）**：没有移动整个世界的相机，单镜再炫也只是自动播放的 PPT。**相机缩放必须在对数空间插值**，数据/图板舞台保持 `1–3%` 极慢连续漂移且终点关键帧推过镜头末尾；**实拍三脚架口播与框内资料视频则 100% 锁静**（绝不乱加假 Ken Burns 晃动）；3D 图板倾斜时 2D PiP/HUD 保持 0° 水平锚定。
+1. **摄像机是电影的粘合剂（锁底无限桌布 + 选择性景深 LOD 置换 + 活图板 vs 锁静机位）**：没有移动整个世界的相机，单镜再炫也只是自动播放的 PPT。**背景纸纹/光照基底锁死 `1.0×` 屏幕层，前景数据层在对数空间缩放并做文字逆缩放补偿**；推近超 `~3×` 时用**选择性景深模糊背景 + 原地 LOD 代理无缝置换**（`dot ↔ 图标 ↔ 1:1 矢量核心圆盘`）防糊字抖动，并用**不变形顶栏信标 / 几何奇点羽化虹膜 / 关灯孤立 / 全幅缩帧 2.5D 图层剥离**把 40–70s 织成一气呵成的空间长镜（详见 `motion-choreography.md` §3.3 与可运行样板 `examples/continuous-camera-kit/`）。**实拍三脚架口播与框内资料视频则 100% 锁静**（绝不乱加假 Ken Burns 晃动）；3D 图板倾斜时 2D PiP/HUD 保持 0° 水平锚定。
 2. **三尺度时间连贯（以演化代切镜、双桥接跨模态、跨分钟闭环）**：
    - **镜内/60s 级**：仅主论点（`main`）开新视觉，补充句（`sub`）在同一持久化舞台上演化已有对象；新项弹出瞬间旧项立刻降权（`25–45%` 幽灵基准态），保留历史伤疤且严禁触发布局重排；跨画风/模态切换必须重叠 **≥2 道桥接**（空间轴线、先叠图后换底、同坐标 PiP 锚点或纸质底材），亮↔暗大反转走三段极性桥。
    - **跨分钟级（长片）**：单张活体总图每 `1.5–4 分钟` 做 `1–1.5s` 局部子树快速回场（不重放全景推镜），所有 `???` 悬念槽与冷开场意象注册跨分钟回收点；纯裸口播上限 `≤15–20s`，每 `25–45s` 回归全幅重置认知。

@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>连续空间运镜样板 01 · 锁底无限画布 × 景深 LOD 置换 × 奇点虹膜</title>
+<style>
+  :root { --paper:#f6f4ef; --ink:#19191a; --muted:#6f6c66; --accent:#c85a32; --slate:#3b526b; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    background:#121316; color:#eef1f6; min-height:100vh;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","SF Pro Display","Helvetica Neue",sans-serif;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; padding:16px; gap:12px;
+  }
+  .shell { display:flex; gap:18px; align-items:flex-start; flex-wrap:wrap; justify-content:center; }
+  .viewport-wrap {
+    width:min(450px, 92vw); aspect-ratio:3/4; position:relative; border-radius:14px; overflow:hidden;
+    box-shadow:0 24px 70px rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.12);
+    background:var(--paper);
+  }
+  /* Stage coordinate system: logical 900x1200 scaled cleanly into viewport-wrap */
+  #stage {
+    width:900px; height:1200px; position:absolute; top:0; left:0;
+    transform-origin:top left; overflow:hidden; background:var(--paper);
+  }
+  /* 1) LOCKED SUBSTRATE: never scales with foreground zoom! */
+  .substrate {
+    position:absolute; inset:0; z-index:1; pointer-events:none;
+    background:
+      radial-gradient(ellipse 90% 70% at 18% 12%, rgba(255,252,244,0.85), transparent 65%),
+      linear-gradient(128deg, rgba(210,196,174,0.16) 0%, rgba(210,196,174,0.0) 26%, rgba(196,182,160,0.14) 44%, rgba(210,196,174,0.0) 64%, rgba(195,180,158,0.12) 100%),
+      var(--paper);
+  }
+  .substrate::after {
+    content:""; position:absolute; inset:0; opacity:.22;
+    background-image:radial-gradient(rgba(30,28,24,0.22) 1px, transparent 1px);
+    background-size:36px 36px;
+  }
+  .layer { position:absolute; inset:0; pointer-events:none; }
+  #worldSvg { z-index:4; width:900px; height:1200px; }
+  #heroLayer { z-index:8; }
+  #docLayer { z-index:10; }
+  #coreLayer { z-index:14; }
+  #irisLayer { z-index:20; }
+  #starLayer { z-index:24; }
+
+  .hero-badge {
+    position:absolute; transform:translate(-50%,-50%);
+    display:flex; flex-direction:column; align-items:center; gap:8px; will-change:transform,opacity;
+  }
+  .badge-tile {
+    width:92px; height:92px; border-radius:22px; display:flex; align-items:center; justify-content:center;
+    font-size:34px; font-weight:800; color:#fff;
+    box-shadow:0 14px 28px rgba(24,22,18,.18), inset 0 1px 1px rgba(255,255,255,.35);
+    border:1.5px solid rgba(255,255,255,.45);
+  }
+  .badge-name {
+    font-size:21px; font-weight:700; color:var(--ink); letter-spacing:.01em;
+    background:rgba(246,244,239,0.88); padding:3px 10px; border-radius:8px; white-space:nowrap;
+  }
+  .doc-card {
+    position:absolute; left:90px; width:720px; border-radius:18px; background:#fff;
+    border:1.5px solid rgba(25,25,26,.1); padding:26px 30px; color:var(--ink);
+    box-shadow:0 16px 36px rgba(24,22,18,.08);
+  }
+  .doc-kicker { font-size:16px; font-weight:700; color:var(--accent); letter-spacing:.08em; text-transform:uppercase; }
+  .doc-title { font-size:28px; font-weight:800; margin:6px 0 14px; }
+  .doc-row {
+    display:flex; justify-content:space-between; padding:11px 12px; border-radius:8px;
+    font-size:20px; border-bottom:1px solid rgba(25,25,26,.07); position:relative; overflow:hidden;
+  }
+  .doc-row .hl {
+    position:absolute; inset:0; background:rgba(200,90,50,0.18); transform-origin:left center; z-index:0;
+  }
+  .doc-row span { position:relative; z-index:1; font-variant-numeric:tabular-nums; }
+
+  .core-disc {
+    position:absolute; transform:translate(-50%,-50%); border-radius:50%;
+    background:#17181c; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    box-shadow:0 18px 40px rgba(15,16,20,.26); will-change:transform,opacity,left,top;
+  }
+  .core-num { font-size:58px; font-weight:900; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+  .core-sub { font-size:15px; opacity:.72; margin-top:4px; letter-spacing:.08em; }
+
+  .ctrl {
+    width:min(420px, 92vw); background:#1a1d24; border:1px solid #2b313d; border-radius:14px;
+    padding:16px 18px; display:flex; flex-direction:column; gap:12px;
+  }
+  .ctrl h1 { font-size:17px; font-weight:800; line-height:1.35; }
+  .ctrl p { font-size:12.5px; color:#9aa4b5; line-height:1.55; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  button {
+    background:#262c38; color:#eef1f6; border:1px solid #3a4354; border-radius:8px;
+    padding:7px 12px; font-size:12.5px; cursor:pointer;
+  }
+  button:hover { border-color:#f5b841; }
+  button.primary { background:#f5b841; color:#111; border-color:#f5b841; font-weight:800; }
+  input[type=range] { width:100%; accent-color:#f5b841; cursor:pointer; }
+  .phase-pill {
+    font-size:12px; font-weight:700; color:#f5b841; background:rgba(245,184,65,.12);
+    border:1px solid rgba(245,184,65,.3); padding:6px 10px; border-radius:8px;
+  }
+  .beats { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .beats button { text-align:left; font-size:11.5px; padding:7px 9px; line-height:1.3; }
+  .beats small { display:block; color:#8f9ab0; margin-top:2px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="viewport-wrap" id="vwrap">
+    <div id="stage">
+      <!-- Layer 1: Locked 1.0x warm sunlit paper substrate -->
+      <div class="substrate"></div>
+
+      <!-- Layer 2: Infinite-canvas SVG (world-to-screen inverse-scaled scatter + axes + dominance planes + Pareto curve) -->
+      <svg id="worldSvg" class="layer" viewBox="0 0 900 1200"></svg>
+
+      <!-- Layer 3: High-res 3D-embossed LOD icon proxies -->
+      <div id="heroLayer" class="layer"></div>
+
+      <!-- Layer 4: Scrolling methodology/evidence cards beneath the pinned top beacon -->
+      <div id="docLayer" class="layer"></div>
+
+      <!-- Layer 5: 1:1 Vector Core Disc ("64") + Concentric 9-segment Radial Donut -->
+      <svg id="donutSvg" class="layer" style="z-index:13" viewBox="0 0 900 1200"></svg>
+      <div id="coreLayer" class="layer">
+        <div id="coreDisc" class="core-disc" style="width:152px;height:152px;left:450px;top:552px;opacity:0">
+          <div class="core-num">64</div>
+          <div class="core-sub">INDEX</div>
+        </div>
+      </div>
+
+      <!-- Layer 6: Feathered Deep-Space Iris Portal + Glowing Star + Light-Curve Sine -->
+      <svg id="irisLayer" class="layer" viewBox="0 0 900 1200"></svg>
+      <svg id="starLayer" class="layer" viewBox="0 0 900 1200"></svg>
+    </div>
+  </div>
+
+  <div class="ctrl" id="controls">
+    <h1>样板 01 · 锁底无限画布 × 景深 LOD 置换 × 奇点虹膜</h1>
+    <p>
+      完整复现 14 秒零硬切空间长镜头：暖纸底纹锁死 1.0×，前景对数推拉 1.0×→3.4×→1.0×→6.0×，背景点选择性景深虚化，临界点原地 <strong>LOD 代理置换</strong>（圆点 ↔ 浮雕徽章 ↔ 1:1 圆盘 64），顶栏不变形信标配文档快滚，最终径向坍缩为琥珀种子并以 10 帧羽化虹膜穿进深空星图。<br>
+      暴露纯函数 <code>window.seek(t)</code>，可直接接入 HyperFrames / Playwright 逐帧渲染。
+    </p>
+    <div class="phase-pill" id="phaseText">00.00s · Act 1 锁底开场与散点拉焦</div>
+    <div class="row">
+      <button id="playBtn" class="primary">▶ 播放 / 暂停 (空格)</button>
+      <button onclick="setTime(0)">↺ 重播</button>
+      <span id="timeVal" style="margin-left:auto;font-size:12px;color:#9aa4b5;font-variant-numeric:tabular-nums">0.00 / 14.00s</span>
+    </div>
+    <input id="scrub" type="range" min="0" max="14" step="0.02" value="0" />
+    <div class="beats">
+      <button onclick="setTime(0.4)">0.4s · 散点拉焦入场<small>Locked Substrate + DOF</small></button>
+      <button onclick="setTime(3.6)">3.6s · 3.4× 推镜 LOD 置换<small>Dot → 3D Badge + 支配域</small></button>
+      <button onclick="setTime(6.2)">6.2s · 逆向拉远帕累托线<small>Icon → Dot 零抖动还原</small></button>
+      <button onclick="setTime(8.5)">8.5s · 6× 俯冲接棒 64<small>卸载旧图 → 1:1 核心圆盘</small></button>
+      <button onclick="setTime(10.0)">10.0s · 顶栏不变形信标<small>64 锁顶 + 文档模糊快滚</small></button>
+      <button onclick="setTime(12.2)">12.2s · 奇点坍缩穿深空<small>10f 羽化虹膜 + 粒子正弦</small></button>
+    </div>
+  </div>
+</div>
+
+<script src="camera_rig.js"></script>
+<script>
+const R = window.CameraRig;
+const VW = 900, VH = 1200, DUR = 14.0;
+
+// Responsive preview scaling (Playwright capture at 900x1200 sets ?capture=1 to hide controls)
+const isCapture = new URLSearchParams(location.search).get("capture") === "1";
+if (isCapture) {
+  document.body.style.padding = "0";
+  document.body.style.background = "#000";
+  document.getElementById("controls").style.display = "none";
+  const w = document.getElementById("vwrap");
+  w.style.width = "900px"; w.style.height = "1200px"; w.style.borderRadius = "0"; w.style.border = "none"; w.style.boxShadow = "none";
+}
+function fitStage() {
+  const wrap = document.getElementById("vwrap");
+  const s = wrap.clientWidth / VW;
+  document.getElementById("stage").style.transform = `scale(${s})`;
+}
+window.addEventListener("resize", fitStage);
+fitStage();
+
+// Deterministic synthetic dataset (world coords inside [0..900] x [0..1200])
+const rand = R.mulberry32(20261214);
+const BG_DOTS = [];
+for (let i = 0; i < 68; i++) {
+  const x = 155 + rand() * 590;
+  // Cluster realistically beneath the upper-right frontier
+  const maxY = 260 + Math.pow((780 - x) / 640, 1.35) * 620;
+  const y = maxY + 35 + rand() * Math.max(80, 920 - maxY);
+  BG_DOTS.push({ x, y, r: 4.5 + rand() * 3.5, tone: rand() > 0.5 ? "#9e9a92" : "#b8b3a8" });
+}
+
+const FRONTIER = [
+  { id: "N1", name: "Nova",  x: 225, y: 740, color: "#7c8594", hero: false },
+  { id: "N2", name: "Pulse", x: 355, y: 545, color: "#8c7a6b", hero: false },
+  { id: "N3", name: "Vega",  x: 495, y: 405, color: "#5e7488", hero: false },
+  { id: "A",  name: "Model Alpha", x: 642, y: 298, color: "#17181c", hero: true, glyph: "α", score: "64.0", cost: "$4.2" },
+  { id: "D",  name: "Model Delta", x: 760, y: 278, color: "#c85a32", hero: true, glyph: "Δ", score: "65.2", cost: "$26.5" },
+];
+const HERO_A = FRONTIER[3];
+const HERO_D = FRONTIER[4];
+
+// Camera keyframe track (log-space zoom across 1.0 -> 3.0 -> 1.0 -> 6.2!)
+const CAM_TRACK = [
+  { t: 0.0,  x: 450, y: 600, zoom: 1.0 },
+  { t: 2.3,  x: 450, y: 600, zoom: 1.0 },
+  { t: 3.45, x: 698, y: 318, zoom: 2.95, ease: R.easeExpoOut },
+  { t: 5.05, x: 702, y: 316, zoom: 3.04, ease: p => p }, // 3% residual drift!
+  { t: 6.25, x: 450, y: 600, zoom: 1.00, ease: R.easeInOutCubic },
+  { t: 7.20, x: 450, y: 600, zoom: 1.02, ease: p => p },
+  { t: 8.55, x: HERO_A.x, y: HERO_A.y + 8, zoom: 6.2, ease: R.easeInOutQuint },
+];
+
+// Pre-build 3D embossed hero badges
+const heroLayer = document.getElementById("heroLayer");
+[HERO_A, HERO_D].forEach(h => {
+  const el = document.createElement("div");
+  el.className = "hero-badge";
+  el.id = "badge_" + h.id;
+  el.innerHTML = `<div class="badge-tile" style="background:${h.color}">${h.glyph}</div><div class="badge-name">${h.name} · ${h.score}</div>`;
+  heroLayer.appendChild(el);
+});
+
+// Pre-build scrolling document evidence cards for Act 5
+const docLayer = document.getElementById("docLayer");
+const DOCS = [
+  { kicker: "BENCHMARK 01 / REASONING", title: "多步逻辑与长上下文推理", rows: [["代码综合通过率", "64.0%", true], ["复杂数学推演", "91.4%", false], ["跨文件重构一致性", "88.2%", false]] },
+  { kicker: "BENCHMARK 02 / ECONOMICS", title: "单位推理成本与帕累托优势", rows: [["每百万 Token 综合价", "$4.20", true], ["相对同档旗舰降本", "-84.1%", true], ["延迟中位数 (TTFT)", "0.62s", false]] },
+];
+DOCS.forEach((d, idx) => {
+  const card = document.createElement("div");
+  card.className = "doc-card";
+  card.id = "doc_" + idx;
+  card.innerHTML = `
+    <div class="doc-kicker">${d.kicker}</div>
+    <div class="doc-title">${d.title}</div>
+    ${d.rows.map((r, ri) => `<div class="doc-row">${r[2] ? `<div class="hl" id="hl_${idx}_${ri}"></div>` : ""}<span>${r[0]}</span><span style="font-weight:800">${r[1]}</span></div>`).join("")}
+  `;
+  docLayer.appendChild(card);
+});
+
+// Pre-generate 56 star-rain particles for Act 6 light curve
+const STAR_PTS = [];
+for (let i = 0; i < 56; i++) {
+  const u = i / 55;
+  const sx = 135 + u * 630;
+  const sy = 830 - Math.sin(u * Math.PI * 2.2) * 145;
+  const jitterX = (rand() - 0.5) * 65;
+  const jitterY = (rand() - 0.5) * 170;
+  STAR_PTS.push({ sx, sy, rx: sx + jitterX, ry: 830 + jitterY, delay: rand() * 0.35 });
+}
+
+function phaseLabel(t) {
+  if (t < 2.3) return "Act 1 · 锁底无限桌布 + 背景散点景深拉焦 (Blur 8px → 0)";
+  if (t < 5.05) return "Act 2 · 3.4× 对数推镜 + 选择性景深虚化 + LOD 代理置换 (Dot → 3D徽章)";
+  if (t < 7.2) return "Act 3 · 逆向拉远 (徽章 → 圆点) + 帕累托前沿曲线绘出";
+  if (t < 9.0) return "Act 4 · 6× 俯冲单点 + 临界卸旧 DOM 交棒 1:1 核心圆盘 64";
+  if (t < 11.45) return "Act 5 · 64 锁死顶栏不变形信标 + 文档模糊快滚 + 9 段环形图绽放";
+  return "Act 6 · 环形图奇点坍缩 + 10 帧羽化深空虹膜 + 恒星数据流正弦";
+}
+
+function render(t) {
+  t = Math.max(0, Math.min(DUR, t));
+  const cam = R.evalCameraTrack(CAM_TRACK, t);
+  const svg = document.getElementById("worldSvg");
+  const donutSvg = document.getElementById("donutSvg");
+  const irisSvg = document.getElementById("irisLayer");
+  const starSvg = document.getElementById("starLayer");
+  const coreDisc = document.getElementById("coreDisc");
+
+  // --- WORLD SCATTER LAYER (Active 0.0 -> 8.6s, cleanly unmounted once LOD swaps to 64!) ---
+  const worldFadeOut = 1 - R.easeInOutCubic(R.seg(t, 8.05, 8.55));
+  if (worldFadeOut > 0.005) {
+    // Act 1 initial rack-focus reveal (0.2 -> 1.1s)
+    const revealP = R.easeExpoOut(R.seg(t, 0.25, 1.15));
+    const introBlur = (1 - revealP) * 9.0;
+    // Selective DOF during 3.4x quadrant zoom AND 6.2x dive
+    const dof = R.selectiveDof(cam.zoom, 1.35, 3.0, 12.0);
+    const bgBlur = Math.max(introBlur, dof.blurPx);
+    const bgAlpha = revealP * dof.opacity * worldFadeOut;
+
+    // LOD swap for HERO_A & HERO_D (dot <-> 3D badge during 2.6..6.1s)
+    const swapIn = R.lodSwap(R.seg(t, 2.55, 3.35), 0.52, 0.24);
+    const swapOut = R.lodSwap(R.seg(t, 5.25, 6.05), 0.52, 0.24);
+    const badgeAmt = t < 4.8 ? swapIn.newOpacity : (1 - swapOut.newOpacity);
+    const dotAmt = 1 - badgeAmt;
+
+    // Axes projected in world space
+    const axO = R.worldToScreen(135, 960, cam, VW, VH);
+    const axX = R.worldToScreen(815, 960, cam, VW, VH);
+    const axY = R.worldToScreen(135, 195, cam, VW, VH);
+    const axisAlpha = R.seg(t, 0.55, 1.25) * bgAlpha;
+    const lblS = R.inverseLabelScale(cam.zoom, 0.30);
+
+    let html = `<defs><filter id="bgDof"><feGaussianBlur stdDeviation="${(bgBlur * 0.65).toFixed(2)}" /></filter></defs>`;
+
+    // Axes & subtle ticks
+    if (axisAlpha > 0.01) {
+      html += `<g opacity="${axisAlpha.toFixed(3)}" filter="${bgBlur > 0.5 ? "url(#bgDof)" : ""}">
+        <line x1="${axO.x}" y1="${axO.y}" x2="${axX.x}" y2="${axX.y}" stroke="#2b2a27" stroke-width="2.2" />
+        <line x1="${axO.x}" y1="${axO.y}" x2="${axY.x}" y2="${axY.y}" stroke="#2b2a27" stroke-width="2.2" />
+        <text x="${axX.x - 10}" y="${axX.y + 38}" text-anchor="end" fill="#6f6c66" font-size="${(20 * lblS).toFixed(1)}" font-weight="700">推理成本 (Log $) →</text>
+        <text x="${axY.x + 14}" y="${axY.y + 18}" fill="#6f6c66" font-size="${(20 * lblS).toFixed(1)}" font-weight="700">↑ 综合能力指数</text>
+      </g>`;
+    }
+
+    // Background dots under selective DOF blur
+    if (bgAlpha > 0.01) {
+      html += `<g opacity="${bgAlpha.toFixed(3)}" filter="${bgBlur > 0.4 ? "url(#bgDof)" : ""}">`;
+      for (const d of BG_DOTS) {
+        const p = R.worldToScreen(d.x, d.y, cam, VW, VH);
+        if (p.x < -40 || p.x > VW + 40 || p.y < -40 || p.y > VH + 40) continue;
+        html += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(d.r * lblS).toFixed(1)}" fill="${d.tone}" opacity="0.65" />`;
+      }
+      html += `</g>`;
+    }
+
+    // Clean symmetric node halos + single dashed comparison ruler + opaque callout pill (zero box/border collision!)
+    const domIn = R.easeExpoOut(R.seg(t, 3.55, 4.35));
+    const domOut = 1 - R.easeInOutCubic(R.seg(t, 4.85, 5.30));
+    const domAmt = domIn * domOut * worldFadeOut;
+    if (domAmt > 0.01) {
+      const pA = R.worldToScreen(HERO_A.x, HERO_A.y, cam, VW, VH);
+      const pD = R.worldToScreen(HERO_D.x, HERO_D.y, cam, VW, VH);
+      const rHalo = 74 * domIn;
+      const mx = (pA.x + pD.x) * 0.5;
+      const my = Math.min(pA.y, pD.y) - 122;
+      html += `<g opacity="${domAmt.toFixed(3)}">
+        <circle cx="${pA.x.toFixed(1)}" cy="${pA.y.toFixed(1)}" r="${rHalo.toFixed(1)}" fill="rgba(59,82,107,0.10)" stroke="rgba(59,82,107,0.34)" stroke-width="1.5" />
+        <circle cx="${pD.x.toFixed(1)}" cy="${pD.y.toFixed(1)}" r="${rHalo.toFixed(1)}" fill="rgba(200,90,50,0.10)" stroke="rgba(200,90,50,0.34)" stroke-width="1.5" />
+        <line x1="${pA.x.toFixed(1)}" y1="${pA.y.toFixed(1)}" x2="${pD.x.toFixed(1)}" y2="${pD.y.toFixed(1)}" stroke="#c85a32" stroke-width="2.5" stroke-dasharray="8 6" />
+        <rect x="${(mx - 165).toFixed(1)}" y="${(my - 22).toFixed(1)}" width="330" height="44" rx="22" fill="#f6f4ef" stroke="#c85a32" stroke-width="2" />
+        <text x="${mx.toFixed(1)}" y="${(my + 7).toFixed(1)}" text-anchor="middle" fill="#c85a32" font-size="21" font-weight="800">成本差 6.3× · 能力仅差 1.2</text>
+      </g>`;
+    }
+
+    // Pareto frontier polyline trace (6.15s -> 7.15s)
+    const paretoP = R.easeInOutCubic(R.seg(t, 6.15, 7.10));
+    const paretoAlpha = paretoP * bgAlpha;
+    if (paretoAlpha > 0.01) {
+      const pts = FRONTIER.map(f => R.worldToScreen(f.x, f.y, cam, VW, VH));
+      const dStr = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+      html += `<g opacity="${paretoAlpha.toFixed(3)}" filter="${bgBlur > 0.5 ? "url(#bgDof)" : ""}">
+        <path d="${dStr}" fill="none" stroke="#c85a32" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${(100 * (1 - paretoP)).toFixed(1)}" />
+        ${pts.map((p, i) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(i >= 3 ? 13 : 9) * lblS}" fill="rgba(200,90,50,0.18)" />`).join("")}
+      </g>`;
+    }
+
+    // Frontier dots (keep HERO_A sharp even during 6.2x dive right up to LOD swap!)
+    const diveSwap = R.lodSwap(R.seg(t, 8.05, 8.55), 0.55, 0.28);
+    for (const f of FRONTIER) {
+      const p = R.worldToScreen(f.x, f.y, cam, VW, VH);
+      const isA = f.id === "A";
+      const isHero = f.hero;
+      const op = isA ? (dotAmt * diveSwap.oldOpacity) : (isHero ? dotAmt * bgAlpha : bgAlpha);
+      if (op <= 0.01) continue;
+      // Scale HERO_A smoothly toward Core Disc's exact 76px radius as camera dives 6x!
+      const diveGrow = isA ? R.lerp(1.0, 5.2, R.easeInOutQuint(R.seg(t, 7.2, 8.55))) : 1.0;
+      const rad = (isHero ? 11.5 : 7.5) * lblS * diveGrow;
+      const lblX = isHero ? p.x : (p.x - rad - 12);
+      const lblY = isHero ? (p.y - rad - 12) : (p.y - rad - 6);
+      const lblAnchor = isHero ? "middle" : "end";
+      html += `<g opacity="${op.toFixed(3)}" filter="${!isHero && bgBlur > 0.4 ? "url(#bgDof)" : ""}">
+        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${rad.toFixed(1)}" fill="${f.color}" stroke="#f6f4ef" stroke-width="${isA ? 3.5 : 2}" />
+        ${!isA || t < 7.6 ? `<text x="${lblX.toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="${lblAnchor}" fill="#19191a" stroke="#f6f4ef" stroke-width="6" paint-order="stroke" font-size="${(18 * lblS).toFixed(1)}" font-weight="700">${f.name}</text>` : ""}
+      </g>`;
+    }
+
+    // Clean title header during Act 1 & Act 3
+    const hdrAlpha = Math.max(1 - R.seg(t, 2.2, 2.7), R.seg(t, 6.0, 6.5) * (1 - R.seg(t, 7.2, 7.6))) * worldFadeOut;
+    if (hdrAlpha > 0.01) {
+      html += `<g opacity="${hdrAlpha.toFixed(3)}">
+        <text x="72" y="102" fill="#c85a32" font-size="18" font-weight="800" letter-spacing="2">INFINITE SUBSTRATE · LOG-SPACE CAMERA</text>
+        <text x="72" y="150" fill="#19191a" font-size="40" font-weight="900">${t < 4 ? "帕累托前沿 · 能力与成本分布" : "全景拉远 · 还原前沿连线"}</text>
+      </g>`;
+    }
+    svg.innerHTML = html;
+
+    // Position 3D embossed hero badges (LOD proxy when zoomed into quadrant!)
+    [HERO_A, HERO_D].forEach(h => {
+      const el = document.getElementById("badge_" + h.id);
+      const p = R.worldToScreen(h.x, h.y, cam, VW, VH);
+      const popScale = R.lerp(0.65, 1.05, badgeAmt);
+      el.style.left = `${p.x.toFixed(1)}px`;
+      el.style.top = `${p.y.toFixed(1)}px`;
+      el.style.opacity = (badgeAmt * worldFadeOut).toFixed(3);
+      el.style.transform = `translate(-50%,-50%) scale(${popScale.toFixed(3)})`;
+    });
+  } else {
+    svg.innerHTML = "";
+    [HERO_A, HERO_D].forEach(h => { document.getElementById("badge_" + h.id).style.opacity = "0"; });
+  }
+
+  // --- CORE DISC "64" (1:1 Vector LOD handoff at 8.3s -> Pinned Top Beacon 9.0-10.5s -> Donut Center -> Implosion!) ---
+  const coreIn = R.lodSwap(R.seg(t, 8.05, 8.55), 0.55, 0.28).newOpacity;
+  const pinUp = R.easeInOutCubic(R.seg(t, 8.95, 9.55));
+  const pinDown = R.easeInOutCubic(R.seg(t, 10.55, 11.15));
+  const pinState = pinUp * (1 - pinDown);
+  const implodeP = R.easeInOutQuint(R.seg(t, 11.75, 12.25));
+
+  const coreY = R.lerp(552, 134, pinState);
+  const coreScale = R.lerp(1.0, 0.56, pinState) * R.lerp(1.0, 0.08, implodeP);
+  const coreOp = coreIn * (1 - R.seg(t, 12.12, 12.25));
+  coreDisc.style.left = "450px";
+  coreDisc.style.top = `${coreY.toFixed(1)}px`;
+  coreDisc.style.opacity = coreOp.toFixed(3);
+  coreDisc.style.transform = `translate(-50%,-50%) scale(${coreScale.toFixed(3)})`;
+  coreDisc.querySelector(".core-sub").style.opacity = (0.75 * (1 - pinState)).toFixed(2);
+
+  // --- SCROLLING EVIDENCE CARDS UNDER PINNED TOP BEACON (9.1s -> 10.7s) ---
+  const docVis = R.seg(t, 9.15, 9.45) * (1 - R.seg(t, 10.45, 10.75));
+  const scrollP = R.easeInOutCubic(R.seg(t, 9.25, 10.55));
+  const velBlur = Math.sin(scrollP * Math.PI) * 1.8;
+  DOCS.forEach((d, idx) => {
+    const el = document.getElementById("doc_" + idx);
+    const yBase = 330 + idx * 355 - scrollP * 190;
+    el.style.top = `${yBase.toFixed(1)}px`;
+    el.style.opacity = docVis.toFixed(3);
+    el.style.filter = velBlur > 0.2 ? `blur(${velBlur.toFixed(2)}px)` : "none";
+    d.rows.forEach((r, ri) => {
+      if (!r[2]) return;
+      const hl = document.getElementById(`hl_${idx}_${ri}`);
+      const hp = R.easeExpoOut(R.seg(t, 9.30 + idx * 0.22 + ri * 0.10, 9.70 + idx * 0.22 + ri * 0.10));
+      hl.style.transform = `scaleX(${hp.toFixed(3)})`;
+    });
+  });
+
+  // --- CONCENTRIC 9-SEGMENT RADIAL DONUT BLOOM (10.75s -> 12.20s) ---
+  const donutBloom = R.easeExpoOut(R.seg(t, 10.75, 11.45));
+  const donutShrink = 1 - implodeP;
+  if (donutBloom * donutShrink > 0.01) {
+    const R_out = 196 * R.lerp(0.45, 1.0, donutBloom) * R.lerp(0.08, 1.0, donutShrink);
+    const R_in = 102 * R.lerp(0.55, 1.0, donutBloom) * R.lerp(0.08, 1.0, donutShrink);
+    const cols = ["#c85a32","#d97343","#e38f55","#3b526b","#4c6884","#66829d","#b94e2c","#cf673b","#e5a468"];
+    let dHtml = `<g opacity="${(donutBloom * (1 - R.seg(t, 12.10, 12.24))).toFixed(3)}">`;
+    for (let i = 0; i < 9; i++) {
+      const a0 = (-Math.PI / 2) + (i * 2 * Math.PI) / 9 + 0.03;
+      const a1 = (-Math.PI / 2) + ((i + 1) * 2 * Math.PI) / 9 - 0.03;
+      const x0o = 450 + Math.cos(a0) * R_out, y0o = 552 + Math.sin(a0) * R_out;
+      const x1o = 450 + Math.cos(a1) * R_out, y1o = 552 + Math.sin(a1) * R_out;
+      const x1i = 450 + Math.cos(a1) * R_in,  y1i = 552 + Math.sin(a1) * R_in;
+      const x0i = 450 + Math.cos(a0) * R_in,  y0i = 552 + Math.sin(a0) * R_in;
+      dHtml += `<path d="M${x0o.toFixed(1)},${y0o.toFixed(1)} A${R_out.toFixed(1)},${R_out.toFixed(1)} 0 0,1 ${x1o.toFixed(1)},${y1o.toFixed(1)} L${x1i.toFixed(1)},${y1i.toFixed(1)} A${R_in.toFixed(1)},${R_in.toFixed(1)} 0 0,0 ${x0i.toFixed(1)},${y0i.toFixed(1)} Z" fill="${cols[i]}" />`;
+    }
+    const lblOp = R.seg(t, 11.20, 11.55) * (1 - R.seg(t, 11.75, 11.95));
+    if (lblOp > 0.01) {
+      dHtml += `<text x="450" y="294" text-anchor="middle" fill="#19191a" font-size="30" font-weight="900" opacity="${lblOp.toFixed(3)}">9 项核心评测同心拆解</text>`;
+    }
+    dHtml += `</g>`;
+    donutSvg.innerHTML = dHtml;
+  } else {
+    donutSvg.innerHTML = "";
+  }
+
+  // --- SINGULARITY SEED -> FEATHERED DEEP-SPACE IRIS PORTAL (12.10s -> 14.0s) ---
+  const seedOp = R.seg(t, 12.05, 12.22);
+  const irisP = R.easeExpoOut(R.seg(t, 12.28, 12.66)); // ~11f feathered iris burst!
+  if (irisP > 0.005) {
+    const irR = irisP * 920;
+    irisSvg.innerHTML = `
+      <defs><radialGradient id="irisGrad" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#0b0e18" stop-opacity="1"/>
+        <stop offset="86%" stop-color="#0b0e18" stop-opacity="1"/>
+        <stop offset="100%" stop-color="#0b0e18" stop-opacity="0"/>
+      </radialGradient></defs>
+      <circle cx="450" cy="552" r="${irR.toFixed(1)}" fill="url(#irisGrad)" />
+    `;
+  } else {
+    irisSvg.innerHTML = "";
+  }
+
+  if (seedOp > 0.01) {
+    const starGrow = R.easeExpoOut(R.seg(t, 12.30, 12.90));
+    const starLift = R.easeInOutCubic(R.seg(t, 12.85, 13.45));
+    const starY = R.lerp(552, 320, starLift);
+    const starR = R.lerp(14, 108, starGrow) * R.lerp(1.0, 0.72, starLift);
+    const rainP = R.easeInOutCubic(R.seg(t, 13.00, 13.65));
+    const foldP = R.easeInOutCubic(R.seg(t, 13.45, 13.95));
+
+    let sHtml = `<defs>
+      <radialGradient id="starGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#fff4d6" stop-opacity="1"/>
+        <stop offset="32%" stop-color="#ff9d3b" stop-opacity="0.95"/>
+        <stop offset="68%" stop-color="#d94e1f" stop-opacity="0.45"/>
+        <stop offset="100%" stop-color="#0b0e18" stop-opacity="0"/>
+      </radialGradient>
+    </defs>`;
+    // Glowing volumetric star
+    sHtml += `<circle cx="450" cy="${starY.toFixed(1)}" r="${(starR * 1.65).toFixed(1)}" fill="url(#starGlow)" opacity="${seedOp.toFixed(3)}" />`;
+    sHtml += `<circle cx="450" cy="${starY.toFixed(1)}" r="${(starR * 0.45).toFixed(1)}" fill="#fff6e0" opacity="${seedOp.toFixed(3)}" />`;
+
+    // Golden data rain -> phase-folded periodic sine wave
+    if (rainP > 0.01) {
+      let curvePts = [];
+      for (const pt of STAR_PTS) {
+        const lp = R.easeExpoOut(R.clamp01((rainP - pt.delay * 0.5) / 0.65));
+        const tx = R.lerp(pt.rx, pt.sx, foldP);
+        const ty = R.lerp(pt.ry, pt.sy, foldP);
+        const px = R.lerp(450, tx, lp);
+        const py = R.lerp(starY, ty, lp);
+        curvePts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+        sHtml += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.2" fill="#ffc46b" opacity="${(lp * 0.9).toFixed(2)}" />`;
+      }
+      if (foldP > 0.15) {
+        sHtml += `<polyline points="${curvePts.join(" ")}" fill="none" stroke="#ff9d3b" stroke-width="3" opacity="${((foldP - 0.15) / 0.85).toFixed(2)}" />`;
+      }
+      sHtml += `<text x="450" y="1065" text-anchor="middle" fill="#ffd9a0" font-size="24" font-weight="700" opacity="${rainP.toFixed(2)}">2D 纸面奇点 → 3D 深空数据流（零硬切跨极性）</text>`;
+    }
+    starSvg.innerHTML = sHtml;
+  } else {
+    starSvg.innerHTML = "";
+  }
+
+  document.getElementById("phaseText").textContent = `${t.toFixed(2)}s · ${phaseLabel(t)}`;
+  document.getElementById("timeVal").textContent = `${t.toFixed(2)} / ${DUR.toFixed(2)}s`;
+  document.getElementById("scrub").value = t;
+}
+
+// Deterministic frame-capture API for HyperFrames / Playwright!
+let curT = 0, playing = false, lastTs = 0;
+window.seek = function (t) { curT = t; render(t); };
+function setTime(t) { playing = false; document.getElementById("playBtn").textContent = "▶ 播放 / 暂停 (空格)"; window.seek(t); }
+
+function tick(ts) {
+  if (playing) {
+    if (!lastTs) lastTs = ts;
+    curT += (ts - lastTs) / 1000;
+    lastTs = ts;
+    if (curT > DUR) curT = 0;
+    render(curT);
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function togglePlay() {
+  playing = !playing;
+  lastTs = 0;
+  document.getElementById("playBtn").textContent = playing ? "⏸ 暂停 (空格)" : "▶ 播放 / 暂停 (空格)";
+}
+document.getElementById("playBtn").onclick = togglePlay;
+document.getElementById("scrub").oninput = e => setTime(Number(e.target.value));
+window.onkeydown = e => { if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); togglePlay(); } };
+render(0);
+</script>
+</body>
+</html>

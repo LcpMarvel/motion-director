@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>连续空间运镜样板 02 · 动态追踪框 × 单图法医巡航 × 拍立得 2.5D 图层剥离</title>
+<style>
+  :root { --paper:#efeae0; --ink:#1d1b18; --accent:#b93829; --gold:#c48b36; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    background:#121316; color:#eef1f6; min-height:100vh;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","SF Pro Display",sans-serif;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; padding:16px; gap:12px;
+  }
+  .shell { display:flex; gap:18px; align-items:flex-start; flex-wrap:wrap; justify-content:center; }
+  .viewport-wrap {
+    width:min(450px, 92vw); aspect-ratio:3/4; position:relative; border-radius:14px; overflow:hidden;
+    box-shadow:0 24px 70px rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.12); background:var(--paper);
+  }
+  #stage {
+    width:900px; height:1200px; position:absolute; top:0; left:0;
+    transform-origin:top left; overflow:hidden; background:var(--paper);
+  }
+  .paper-bg {
+    position:absolute; inset:0; z-index:1;
+    background:
+      radial-gradient(ellipse 85% 65% at 22% 14%, rgba(255,252,245,.82), transparent 65%),
+      linear-gradient(135deg, rgba(196,180,154,.16) 0%, transparent 45%, rgba(182,165,138,.14) 100%),
+      var(--paper);
+  }
+  .layer { position:absolute; inset:0; pointer-events:none; }
+  #reticleCuts { z-index:5; }
+  #cardStage { z-index:8; display:flex; align-items:center; justify-content:center; }
+
+  /* Physical Polaroid / Archival Card container (scales & uncrops from full bleed!) */
+  #polaroid {
+    position:absolute; left:450px; top:600px; z-index:8; transform-origin:center center;
+    background:#fffdf8; will-change:transform,width,height,padding,box-shadow,top;
+    overflow:hidden;
+  }
+  #artWindow {
+    width:100%; height:100%; position:relative; overflow:hidden; background:#232830;
+  }
+  #artWorld {
+    width:1200px; height:1200px; position:absolute; left:50%; top:50%;
+    transform-origin:center center; will-change:transform;
+  }
+  #polaroidChin {
+    position:absolute; left:0; right:0; bottom:0; height:86px;
+    display:flex; align-items:center; justify-content:space-between; padding:0 28px;
+    color:#2b2722; font-size:24px; font-weight:800; letter-spacing:.06em;
+    background:#fffdf8;
+  }
+  /* Dynamic 1px Minimalist Reticle (subtle outer dark outline ensures crisp contrast on both dark & cream!) */
+  #reticle {
+    position:absolute; width:168px; height:168px; transform:translate(-50%,-50%);
+    border:1.5px solid rgba(255,255,255,.95);
+    box-shadow:0 0 0 1.5px rgba(15,16,20,.45), inset 0 0 0 1px rgba(15,16,20,.25);
+    z-index:18; will-change:left,top,opacity;
+  }
+  #reticle::before, #reticle::after {
+    content:""; position:absolute; width:20px; height:20px; border:3.5px solid currentColor;
+  }
+  #reticle { color:#fff; }
+  #reticle.ink-mode {
+    width:258px; height:258px; color:#b93829;
+    border:2.5px solid #b93829; box-shadow:0 0 0 2px rgba(255,253,248,.65);
+  }
+  #reticle::before { top:-3px; left:-3px; border-right:none; border-bottom:none; }
+  #reticle::after { bottom:-3px; right:-3px; border-left:none; border-top:none; }
+  #reticlePill {
+    position:absolute; top:-36px; left:50%; transform:translateX(-50%);
+    background:rgba(12,14,18,.86); color:#fff; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:15px; font-weight:700; padding:3px 9px; border-radius:4px; white-space:nowrap;
+  }
+  /* Bottom Code / Evidence Drawer */
+  #codeDrawer {
+    position:absolute; left:36px; right:36px; bottom:36px; z-index:20;
+    background:rgba(17,20,26,.94); border:1px solid rgba(255,255,255,.16); border-radius:16px;
+    padding:20px 24px; color:#e2e8f0; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:18px; line-height:1.55; box-shadow:0 20px 50px rgba(0,0,0,.45);
+    will-change:transform,opacity;
+  }
+  .code-hi { background:rgba(245,184,65,.22); border-left:3px solid #f5b841; padding:2px 8px; margin:2px -8px; display:block; color:#fff; }
+
+  /* 2.5D Non-Destructive Cutout Prop Clones */
+  #peelLayer { z-index:24; }
+  .peel-prop {
+    position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center;
+    will-change:left,top,transform,opacity,filter;
+  }
+  .peel-tag {
+    margin-top:10px; font-size:21px; font-weight:800; color:var(--ink);
+    background:rgba(255,253,248,.92); padding:4px 14px; border-radius:99px;
+    border:1px solid rgba(29,27,24,.12); white-space:nowrap;
+  }
+
+  .ctrl {
+    width:min(420px, 92vw); background:#1a1d24; border:1px solid #2b313d; border-radius:14px;
+    padding:16px 18px; display:flex; flex-direction:column; gap:12px;
+  }
+  .ctrl h1 { font-size:17px; font-weight:800; line-height:1.35; }
+  .ctrl p { font-size:12.5px; color:#9aa4b5; line-height:1.55; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  button {
+    background:#262c38; color:#eef1f6; border:1px solid #3a4354; border-radius:8px;
+    padding:7px 12px; font-size:12.5px; cursor:pointer;
+  }
+  button:hover { border-color:#f5b841; }
+  button.primary { background:#f5b841; color:#111; border-color:#f5b841; font-weight:800; }
+  input[type=range] { width:100%; accent-color:#f5b841; cursor:pointer; }
+  .phase-pill {
+    font-size:12px; font-weight:700; color:#f5b841; background:rgba(245,184,65,.12);
+    border:1px solid rgba(245,184,65,.3); padding:6px 10px; border-radius:8px;
+  }
+  .beats { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .beats button { text-align:left; font-size:11.5px; padding:7px 9px; line-height:1.3; }
+  .beats small { display:block; color:#8f9ab0; margin-top:2px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="viewport-wrap" id="vwrap">
+    <div id="stage">
+      <div class="paper-bg"></div>
+
+      <!-- Act 1: 3 Contrasting Hard-Cut Scenes Stitched by Active Dynamic Reticle -->
+      <svg id="reticleCuts" class="layer" viewBox="0 0 900 1200"></svg>
+
+      <!-- Act 2 & Act 3: Single Editorial Desk Artwork -> Polaroid Card Uncrop -->
+      <div id="polaroid">
+        <div id="artWindow">
+          <svg id="artWorld" viewBox="0 0 1200 1200"></svg>
+        </div>
+        <div id="polaroidChin">
+          <span>04 —— 档案桌案</span>
+          <span style="font-size:17px;color:#8a8175;font-weight:700">2.5D LAYER PEEL</span>
+        </div>
+      </div>
+
+      <!-- Persistent Minimalist 1px Reticle -->
+      <div id="reticle" style="opacity:0"><div id="reticlePill">0320,0410</div></div>
+
+      <!-- Bottom Code Drawer -->
+      <div id="codeDrawer" style="opacity:0">
+        <div style="font-size:14px;color:#cbd5e1;font-weight:700;margin-bottom:6px">camera_rig.js · L42–L45</div>
+        <div>const p = worldToScreen(wx, wy, cam, 900, 1200);</div>
+        <span class="code-hi">const shadow = elevationShadow(lift01, true);</span>
+        <div>const pt = arcPoint(x0, y0, x1, y1, -110, ease);</div>
+      </div>
+
+      <!-- Act 3: 3 Non-Destructive Cutout Prop Clones (Originals stay intact inside card!) -->
+      <div id="peelLayer" class="layer"></div>
+    </div>
+  </div>
+
+  <div class="ctrl" id="controls">
+    <h1>样板 02 · 动态追踪框 × 单图法医巡航 × 拍立得 2.5D 剥离</h1>
+    <p>
+      12 秒串联三套高辨识连贯运镜：① <strong>1px 动态追踪框</strong>跨 3 个硬切镜头锁定运动特征；② <strong>高分单图法医级巡航</strong>（去倾角 → 斜推 1.7× → 反向微距 2.2× → 整体上移 11% 拉出底部代码抽屉）；③ <strong>全幅缩帧拍立得（42f）+ 8f 错峰非破坏性 2.5D 道具剥离</strong>，离地越高投影越散、落地瞬间收紧贴地。
+    </p>
+    <div class="phase-pill" id="phaseText">00.00s · Act 1 动态追踪框粘合硬切</div>
+    <div class="row">
+      <button id="playBtn" class="primary">▶ 播放 / 暂停 (空格)</button>
+      <button onclick="setTime(0)">↺ 重播</button>
+      <span id="timeVal" style="margin-left:auto;font-size:12px;color:#9aa4b5;font-variant-numeric:tabular-nums">0.00 / 12.00s</span>
+    </div>
+    <input id="scrub" type="range" min="0" max="12" step="0.02" value="0" />
+    <div class="beats">
+      <button onclick="setTime(0.6)">0.6s · 硬切 1 追踪斜移<small>1px Reticle + 实时坐标</small></button>
+      <button onclick="setTime(1.6)">1.6s · 硬切 2 列车横移<small>水平匀速跟踪窗外树影</small></button>
+      <button onclick="setTime(4.5)">4.5s · 单图斜推钢笔尖<small>1.0× → 1.7× 法医巡航</small></button>
+      <button onclick="setTime(6.2)">6.2s · 锁死罗盘 + 代码抽屉<small>视口上移 11%Y 腾出代码位</small></button>
+      <button onclick="setTime(8.1)">8.1s · 全幅缩帧拍立得<small>42f 同步横向扩幅 + 动态影</small></button>
+      <button onclick="setTime(10.6)">10.6s · 2.5D 三件套剥离<small>8f 错峰弧线飞出 + 原画保留</small></button>
+    </div>
+  </div>
+</div>
+
+<script src="camera_rig.js"></script>
+<script>
+const R = window.CameraRig;
+const VW = 900, VH = 1200, DUR = 12.0;
+
+const isCapture = new URLSearchParams(location.search).get("capture") === "1";
+if (isCapture) {
+  document.body.style.padding = "0";
+  document.body.style.background = "#000";
+  document.getElementById("controls").style.display = "none";
+  const w = document.getElementById("vwrap");
+  w.style.width = "900px"; w.style.height = "1200px"; w.style.borderRadius = "0"; w.style.border = "none"; w.style.boxShadow = "none";
+}
+function fitStage() {
+  const s = document.getElementById("vwrap").clientWidth / VW;
+  document.getElementById("stage").style.transform = `scale(${s})`;
+}
+window.addEventListener("resize", fitStage);
+fitStage();
+
+// Reusable pure-SVG prop glyphs (shared between artwork originals AND 2.5D peel clones!)
+function propSvg(kind) {
+  if (kind === "nib") {
+    return `<svg width="128" height="128" viewBox="0 0 128 128">
+      <g transform="rotate(-32 64 64)">
+        <path d="M64 14 L88 64 L76 112 L52 112 L40 64 Z" fill="#e6b85c" stroke="#2a2115" stroke-width="4" stroke-linejoin="round"/>
+        <line x1="64" y1="14" x2="64" y2="62" stroke="#2a2115" stroke-width="3.5"/>
+        <circle cx="64" cy="64" r="6.5" fill="#2a2115"/>
+        <rect x="48" y="96" width="32" height="14" rx="4" fill="#3a2f22"/>
+      </g>
+    </svg>`;
+  }
+  if (kind === "compass") {
+    return `<svg width="128" height="128" viewBox="0 0 128 128">
+      <circle cx="64" cy="64" r="46" fill="#2b3847" stroke="#d8a84e" stroke-width="7"/>
+      <circle cx="64" cy="64" r="35" fill="#f5efe2" stroke="#99732e" stroke-width="2"/>
+      <polygon points="64,26 73,64 64,74 55,64" fill="#b93829"/>
+      <polygon points="64,102 73,64 64,54 55,64" fill="#334155"/>
+      <circle cx="64" cy="64" r="6" fill="#d8a84e" stroke="#1d1b18" stroke-width="2"/>
+    </svg>`;
+  }
+  return `<svg width="128" height="128" viewBox="0 0 128 128">
+    <path d="M64 18 C82 14, 104 28, 108 50 C114 70, 100 98, 78 106 C58 114, 28 102, 22 80 C16 58, 26 24, 50 19 Z" fill="#b93829" stroke="#6e1d14" stroke-width="4"/>
+    <circle cx="64" cy="64" r="30" fill="#a22c20" stroke="#e89486" stroke-width="2.5" stroke-dasharray="6 4"/>
+    <text x="64" y="72" text-anchor="middle" fill="#fce8e4" font-size="28" font-weight="900">★</text>
+  </svg>`;
+}
+
+// Build rich static editorial studio desk artwork (1200x1200 world space so uncrop reveals real extra width!)
+document.getElementById("artWorld").innerHTML = `
+  <defs>
+    <linearGradient id="deskG" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2c333f"/><stop offset="100%" stop-color="#1a1f28"/>
+    </linearGradient>
+    <radialGradient id="lampG" cx="38%" cy="32%" r="60%">
+      <stop offset="0%" stop-color="rgba(255,222,165,0.28)"/><stop offset="100%" stop-color="rgba(255,222,165,0)"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="1200" fill="url(#deskG)"/>
+  <rect width="1200" height="1200" fill="url(#lampG)"/>
+  <!-- Architectural grid & editorial manuscript sheet -->
+  <g stroke="rgba(255,255,255,0.06)" stroke-width="1.5">
+    ${Array.from({length:12},(_,i)=>`<line x1="${i*100}" y1="0" x2="${i*100}" y2="1200"/><line x1="0" y1="${i*100}" x2="1200" y2="${i*100}"/>`).join("")}
+  </g>
+  <g transform="translate(210,240) rotate(-3)">
+    <rect width="780" height="680" rx="14" fill="#f7f2e7" stroke="#d5cab8" stroke-width="3"/>
+    <rect x="44" y="48" width="210" height="14" rx="4" fill="#c48b36" opacity="0.75"/>
+    <rect x="44" y="84" width="520" height="24" rx="5" fill="#23201c"/>
+    <rect x="44" y="132" width="680" height="12" rx="4" fill="#9a9184" opacity="0.5"/>
+    <rect x="44" y="160" width="640" height="12" rx="4" fill="#9a9184" opacity="0.5"/>
+    <rect x="44" y="188" width="580" height="12" rx="4" fill="#9a9184" opacity="0.5"/>
+    <!-- Decorative architectural curve -->
+    <path d="M56 560 C210 530, 320 350, 490 360 C600 366, 650 280, 725 250" fill="none" stroke="#b93829" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="490" cy="360" r="11" fill="#b93829"/>
+    <circle cx="725" cy="250" r="11" fill="#1d1b18"/>
+  </g>
+  <!-- 3 Native In-Scene Props (remain intact inside Polaroid when clones peel out!) -->
+  <g transform="translate(285, 650)">${propSvg("nib")}</g>
+  <g transform="translate(536, 420)">${propSvg("compass")}</g>
+  <g transform="translate(760, 665)">${propSvg("seal")}</g>
+`;
+
+// Pre-build 3 peel-off prop clones (arcing cleanly from settled Polaroid card down to y=880 shelf!)
+const PEEL_PROPS = [
+  { id: "p0", kind: "nib",     label: "蘸水笔尖", sx: 295, sy: 445, ex: 195, ey: 885, t0: 9.20, t1: 10.05 },
+  { id: "p1", kind: "compass", label: "黄铜罗盘", sx: 450, sy: 345, ex: 450, ey: 885, t0: 9.48, t1: 10.33 }, // +0.28s (8f) stagger!
+  { id: "p2", kind: "seal",    label: "火漆封印", sx: 605, sy: 455, ex: 705, ey: 885, t0: 9.76, t1: 10.61 }, // +0.28s (8f) stagger!
+];
+const peelLayer = document.getElementById("peelLayer");
+PEEL_PROPS.forEach(p => {
+  const el = document.createElement("div");
+  el.className = "peel-prop";
+  el.id = p.id;
+  el.innerHTML = `${propSvg(p.kind)}<div class="peel-tag" id="${p.id}_tag">${p.label}</div>`;
+  peelLayer.appendChild(el);
+});
+
+function renderAct1Cuts(t) {
+  const svg = document.getElementById("reticleCuts");
+  if (t >= 3.0) { svg.innerHTML = ""; return null; }
+  // 3 hard-cut scenes (0-1.0s, 1.0-2.0s, 2.0-3.0s) unified by active tracking reticle!
+  if (t < 1.0) {
+    const p = R.seg(t, 0, 1.0);
+    const fx = R.lerp(295, 365, p), fy = R.lerp(420, 385, p);
+    svg.innerHTML = `
+      <rect width="900" height="1200" fill="#2d3a32"/>
+      <circle cx="${fx + 18}" cy="${fy + 10}" r="220" fill="#415849" opacity="0.55"/>
+      <polygon points="${fx-55},${fy+70} ${fx-20},${fy-60} ${fx+18},${fy+10} ${fx+58},${fy-52} ${fx+82},${fy+70}" fill="#e6a15c" stroke="#1b221e" stroke-width="5"/>
+      <text x="64" y="1060" fill="#d9e4dd" font-size="26" font-weight="800">HARD CUT 01 · 动态追踪框锁定斜向特征</text>
+    `;
+    return { x: fx + 14, y: fy + 8, pill: true };
+  }
+  if (t < 2.0) {
+    const p = R.seg(t, 1.0, 2.0);
+    const tx = R.lerp(610, 280, p), ty = 540;
+    svg.innerHTML = `
+      <rect width="900" height="1200" fill="#21293a"/>
+      <rect x="70" y="250" width="760" height="580" rx="34" fill="#354663" stroke="#111622" stroke-width="18"/>
+      <circle cx="${tx}" cy="${ty}" r="58" fill="#f5c16c" opacity="0.9"/>
+      <rect x="${tx-160}" y="660" width="320" height="160" fill="#182130" opacity="0.65"/>
+      <text x="64" y="1060" fill="#d8e3f4" font-size="26" font-weight="800">HARD CUT 02 · 同框水平匀速跟拍移动窗景</text>
+    `;
+    return { x: tx, y: ty, pill: true };
+  }
+  const p = R.seg(t, 2.0, 3.0);
+  const lx = 450, ly = R.lerp(520, 760, p);
+  svg.innerHTML = `
+    <rect width="900" height="1200" fill="#3b2f21"/>
+    <path d="M180 1200 L390 420 L510 420 L720 1200 Z" fill="#524230"/>
+    <path d="M${lx} ${ly-36} C${lx+44} ${ly-18},${lx+38} ${ly+36},${lx} ${ly+42} C${lx-38} ${ly+36},${lx-44} ${ly-18},${lx} ${ly-36} Z" fill="#f3c548" stroke="#2c2114" stroke-width="4"/>
+    <text x="64" y="1060" fill="#f5e6cc" font-size="26" font-weight="800">HARD CUT 03 · 竖向跟坠，三段硬切合为一体</text>
+  `;
+  return { x: lx, y: ly, pill: true };
+}
+
+function phaseLabel(t) {
+  if (t < 3.0) return "Act 1 · 1px 动态追踪框跨 3 镜头粘合硬切";
+  if (t < 5.6) return "Act 2 · 高分单图法医级巡航 (去倾角 → 1.7× 斜推 → 2.2× 回扫)";
+  if (t < 7.2) return "Act 2B · 追踪框锁罗盘 + 整体上移 11%Y 拉出底部代码抽屉";
+  if (t < 9.1) return "Act 3A · 全幅缩帧拍立得 (42f 扩幅 + -2° 微倾 + 动态投影)";
+  return "Act 3B · 拍立得上移 8% + 3 件套 8f 错峰 2.5D 剥离（原画保留）";
+}
+
+function render(t) {
+  t = Math.max(0, Math.min(DUR, t));
+  const retTrack = renderAct1Cuts(t);
+
+  const pol = document.getElementById("polaroid");
+  const artWorld = document.getElementById("artWorld");
+  const chin = document.getElementById("polaroidChin");
+  const reticle = document.getElementById("reticle");
+  const rPill = document.getElementById("reticlePill");
+  const drawer = document.getElementById("codeDrawer");
+
+  if (t < 3.0) {
+    pol.style.opacity = "0";
+    drawer.style.opacity = "0";
+    PEEL_PROPS.forEach(p => { document.getElementById(p.id).style.opacity = "0"; });
+    reticle.classList.remove("ink-mode");
+    reticle.style.opacity = "1";
+    reticle.style.left = `${retTrack.x.toFixed(1)}px`;
+    reticle.style.top = `${retTrack.y.toFixed(1)}px`;
+    rPill.style.display = "block";
+    rPill.textContent = `${String(Math.round(retTrack.x)).padStart(4,"0")},${String(Math.round(retTrack.y)).padStart(4,"0")}`;
+  } else {
+    pol.style.opacity = "1";
+
+    // Act 2 -> Act 3 Polaroid Geometry Interpolation (Full-Bleed 900x1200 -> Card 774x620 tilted -2deg!)
+    const shrinkP = R.easeInOutCubic(R.seg(t, 7.25, 8.65)); // 1.40s / 42f!
+    const liftCardP = R.easeInOutCubic(R.seg(t, 8.85, 9.42)); // 0.57s / 17f upward glide to clear shelf!
+    const drawerIn = R.easeExpoOut(R.seg(t, 5.75, 6.20));
+    const drawerOut = 1 - R.easeInOutCubic(R.seg(t, 6.95, 7.25));
+    const drawerAmt = drawerIn * drawerOut;
+
+    const cardW = R.lerp(900, 690, shrinkP);
+    const cardH = R.lerp(1200, 560, shrinkP);
+    const padSide = R.lerp(0, 24, shrinkP);
+    const padBot = R.lerp(0, 86, shrinkP);
+    const tiltDeg = R.lerp(0, -2.0, shrinkP);
+    const cardTop = R.lerp(600, 456, shrinkP) - liftCardP * 68 - drawerAmt * 110;
+
+    pol.style.width = `${cardW.toFixed(1)}px`;
+    pol.style.height = `${cardH.toFixed(1)}px`;
+    pol.style.padding = `${padSide.toFixed(1)}px ${padSide.toFixed(1)}px ${padBot.toFixed(1)}px ${padSide.toFixed(1)}px`;
+    pol.style.borderRadius = `${R.lerp(0, 12, shrinkP).toFixed(1)}px`;
+    pol.style.top = `${cardTop.toFixed(1)}px`;
+    pol.style.transform = `translate(-50%,-50%) rotate(${tiltDeg.toFixed(2)}deg)`;
+    pol.style.boxShadow = shrinkP > 0.05 ? R.elevationShadow(0.35 + shrinkP * 0.45, false) : "none";
+    chin.style.opacity = R.seg(shrinkP, 0.45, 0.90).toFixed(3);
+
+    // Forensic Single-Canvas Camera Pan inside #artWorld (3.0 -> 7.25s), then cleanly uncrops to 0.65x landscape inside Polaroid!
+    const artCam = R.evalCameraTrack([
+      { t: 3.00, x: 600, y: 600, zoom: 1.02 },
+      { t: 4.55, x: 380, y: 710, zoom: 1.72, ease: R.easeExpoOut },      // diagonal push to fountain nib
+      { t: 5.75, x: 600, y: 485, zoom: 2.15, ease: R.easeInOutCubic },   // reverse forensic sweep to compass
+      { t: 7.20, x: 600, y: 485, zoom: 2.18, ease: p => p },             // 1.5% residual drift
+      { t: 8.65, x: 600, y: 585, zoom: 0.66, ease: R.easeInOutCubic },   // uncrop horizontally inside Polaroid!
+    ], t);
+    const tx = (600 - artCam.x) * artCam.zoom;
+    const ty = (600 - artCam.y) * artCam.zoom;
+    artWorld.style.transform = `translate(-50%,-50%) translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${artCam.zoom.toFixed(4)})`;
+
+    // High-contrast terracotta reticle frames the brass compass with generous 24px padding while code drawer rises (5.6 -> 7.05s)
+    const rOp = R.seg(t, 5.55, 5.85) * (1 - R.seg(t, 6.90, 7.15));
+    reticle.classList.add("ink-mode");
+    reticle.style.opacity = rOp.toFixed(3);
+    reticle.style.left = "450px";
+    reticle.style.top = `${(600 - drawerAmt * 110).toFixed(1)}px`;
+    rPill.style.display = "block";
+    rPill.textContent = `LOCK · 0450,0490`;
+
+    // Code drawer slides in cleanly from bottom
+    drawer.style.opacity = drawerAmt.toFixed(3);
+    drawer.style.transform = `translateY(${R.lerp(140, 0, drawerAmt).toFixed(1)}px)`;
+
+    // 3 Non-Destructive Cutout Prop Clones peeling out at exact 0.28s (8f) stagger!
+    for (const p of PEEL_PROPS) {
+      const el = document.getElementById(p.id);
+      const tag = document.getElementById(p.id + "_tag");
+      const u = R.seg(t, p.t0, p.t1);
+      if (u <= 0) { el.style.opacity = "0"; continue; }
+      const easeU = R.easeExpoOut(u);
+      const pos = R.arcPoint(p.sx, p.sy, p.ex, p.ey, -115, easeU);
+      // Lift peaks mid-flight while clearing the Polaroid bezel, then tightens crisply on landing!
+      const lift = Math.sin(easeU * Math.PI);
+      const sc = R.lerp(0.78, 1.38, easeU) + lift * 0.16;
+      el.style.opacity = R.seg(u, 0, 0.14).toFixed(3);
+      el.style.left = `${pos.x.toFixed(1)}px`;
+      el.style.top = `${pos.y.toFixed(1)}px`;
+      el.style.transform = `translate(-50%,-50%) scale(${sc.toFixed(3)})`;
+      el.style.filter = R.elevationShadow(0.18 + lift * 0.82, true);
+      tag.style.opacity = R.seg(u, 0.65, 0.98).toFixed(3);
+    }
+  }
+
+  document.getElementById("phaseText").textContent = `${t.toFixed(2)}s · ${phaseLabel(t)}`;
+  document.getElementById("timeVal").textContent = `${t.toFixed(2)} / ${DUR.toFixed(2)}s`;
+  document.getElementById("scrub").value = t;
+}
+
+let curT = 0, playing = false, lastTs = 0;
+window.seek = function (t) { curT = t; render(t); };
+function setTime(t) { playing = false; document.getElementById("playBtn").textContent = "▶ 播放 / 暂停 (空格)"; window.seek(t); }
+
+function tick(ts) {
+  if (playing) {
+    if (!lastTs) lastTs = ts;
+    curT += (ts - lastTs) / 1000;
+    lastTs = ts;
+    if (curT > DUR) curT = 0;
+    render(curT);
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function togglePlay() {
+  playing = !playing;
+  lastTs = 0;
+  document.getElementById("playBtn").textContent = playing ? "⏸ 暂停 (空格)" : "▶ 播放 / 暂停 (空格)";
+}
+document.getElementById("playBtn").onclick = togglePlay;
+document.getElementById("scrub").oninput = e => setTime(Number(e.target.value));
+window.onkeydown = e => { if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); togglePlay(); } };
+render(0);
+</script>
+</body>
+</html>

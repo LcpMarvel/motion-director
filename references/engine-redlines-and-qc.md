@@ -23,7 +23,7 @@ FramePixels = pureFunction(frameOrTime, fps, props, stableSeed)
 1. **禁裸 CSS 动画与 Tailwind 动效类**：禁 `transition:`、裸 `animation:`、`@keyframes`、`animate-*`。全部动态值由 `useCurrentFrame()` 经 `interpolate()` / `spring()` 算进 inline `style`。
 2. **`interpolate()` 必双向 `clamp` 且 `inputRange` 严格递增**：反向映射请反转 `outputRange`（`[0, 10] -> [1, 0.2]`），绝不写递减 `inputRange`（`tsc` 全绿、渲染该帧直接崩）。
 3. **视频标签只用 `<OffthreadVideo>`**：禁用 `<Video>`（容易音画不同步或跳帧）；静态资源走 `public/` + `staticFile()`。
-4. **Chromium 3D 缩放文字发糊终极解法**：Chromium 会先把 3D/合成层按 1080p 光栅化再用 GPU 拉伸，导致放大文字/UI 发糊！大倍数推近清晰界面时，改用**布局级 CSS `zoom`**（配合重算居中偏移 `Tx = halfW / zoom - cx`）或 **2×/4× 高清切图**。
+4. **Chromium 3D/大倍率缩放文字发糊终极解法**：Chromium 会先把 3D/合成层按 1080p 光栅化再用 GPU 拉伸，导致放大文字/UI 发糊或撞上 `max texture size` 产生子像素抖动！解法二选一：① 静态 UI 推近改用**布局级 CSS `zoom`**（重算居中偏移 `Tx = halfW / zoom - cx`）或 **2×/4× 高清切图**；② **连续无限画布推拉（`>3×`）使用「锁底不锁前景 + 逆缩放投影 + LOD 代理无缝置换」**：背景底纹锁死 `1.0×`，推过 `~3×` 阈值瞬间卸载旧图表 DOM、在完全重合的屏幕坐标/半径交棒给全新的 `1:1` 矢量舞台容器（详见 `motion-choreography.md` §3.3）。
 5. **大字容器间距用 `px` 不用 `em`**：Flex/Grid 的 `gap` 写 `em` 会按父容器默认 `16px` 解析，远小于视觉预期。
 6. **Three.js / R3F（`@remotion/three`）**：禁 `useFrame()`（走墙上时钟必闪），一律由 `useCurrentFrame()` 驱动；`<ThreeCanvas>` 必传 `width`/`height`；Headless 渲染加 `--gl=angle`。
 7. **结尾定格一致性**：需要结尾 Hold 时，所有子组件共享同一个 `Math.min(frame, holdFrame)` 夹紧后的帧号；**若片尾含实拍/AI 视频素材**，进入最终 `0.6–1.4s` Hold 段时必须切换为冻结末帧静图或锁死同一帧时间，防止视频流/`tpad` 尾帧微跳把 `G3` 定格打回 `0.0s`。

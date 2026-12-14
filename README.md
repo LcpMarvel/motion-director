@@ -64,8 +64,10 @@ motion-director/
 │   ├── anti-ppt-composition.md            # 6 层世界、Web→Video 尺度、UI 镜头放大、9:16 出血、一/二阶 Slop 黑名单与有条件品味表
 │   ├── explainer-data-storytelling.md     # Mode B 长口播、反 Excel 2.0（反事实/双遍桑基/VLA 模拟器）、动态 5 态 PiP、碰撞字幕与跨分钟连贯
 │   ├── live-hybrid-and-retention.md       # Mode B-Hybrid 实拍抠像 Z 轴 AR 舞台、探厂 Vlog 缝合、情绪熔断器、无痕商单协议、5 大片尾引擎与克制 AIGC
-│   ├── motion-choreography.md             # 双档实测微动、坐标域重投影、单相机做减法、跨模态双桥接与材质原生转场、BGM 跨镜粘合/声场切章
-│   └── engine-redlines-and-qc.md          # Remotion / HTML+GSAP / Playwright 硬红线、独立冷眼审片（含亮底字幕与防复制残留）与 7 级修复顺序
+│   ├── motion-choreography.md             # 双档实测微动、坐标域重投影、连续空间运镜 8 大无缝语法、跨模态双桥接与 BGM 跨镜粘合/声场切章
+│   └── engine-redlines-and-qc.md          # Remotion / HTML+GSAP / Playwright 硬红线、LOD 防糊字、独立冷眼审片与 7 级修复顺序
+├── examples/
+│   └── continuous-camera-kit/             # 可直接复用的确定性连续运镜 ES 模块（camera_rig.js）+ 2 套离线可播可拖动的 HTML 高级运镜样板
 ├── scripts/
 │   └── make_contact_sheet.py              # 全帧机器门控 + 时间戳接触表 + 转场 3 帧连拍（cut-1f | cut | cut+1f）工具
 ├── LICENSE
